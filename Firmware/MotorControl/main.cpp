@@ -2,6 +2,7 @@
 #define __MAIN_CPP__
 #include "odrive_main.h"
 #include "nvm_config.hpp"
+#include "HMI/hmi.hpp"
 
 #include "usart.h"
 #include "freertos_vars.h"
@@ -27,6 +28,7 @@ extern char _estack; // provided by the linker script
 
 
 ODrive odrv{};
+HMI hmi{};
 
 
 ConfigManager config_manager;
@@ -517,75 +519,71 @@ uint32_t ODrive::get_gpio_states() {
  * @brief Main thread started from main().
  */
 static void rtos_main(void*) {
-    // Init USB device
+    hmi.Form_setState("INIT", HMI::INIT, lcd.Color.BusyColor);
+    hmi.Setup();
+    hmi.Form_Updata_Load();
+
+    hmi.Form_addLine("usb init", lcd.Color.TextColor);
+    hmi.Form_Updata();
     MX_USB_DEVICE_Init();
 
-
-    // Start ADC for temperature measurements and user measurements
+    hmi.Form_addLine("start general purpose adc", lcd.Color.TextColor);
+    hmi.Form_Updata();
     start_general_purpose_adc();
 
-    //osDelay(100);
-    // Init communications (this requires the axis objects to be constructed)
+    hmi.Form_addLine("init communication", lcd.Color.TextColor);
+    hmi.Form_Updata();
     init_communication();
 
-    // Start pwm-in compare modules
-    // must happen after communication is initialized
+    hmi.Form_addLine("pwm in init", lcd.Color.TextColor);
+    hmi.Form_Updata();
     pwm0_input.init();
 
-    // Set up the CS pins for absolute encoders (TODO: move to GPIO init switch statement)
+    hmi.Form_addLine("abs spi cs pin init", lcd.Color.TextColor);
+    hmi.Form_Updata();
     for(auto& axis : axes){
         if(axis.encoder_.config_.mode & Encoder::MODE_FLAG_ABS){
             axis.encoder_.abs_spi_cs_pin_init();
         }
     }
 
-    // Try to initialized gate drivers for fault-free startup.
-    // If this does not succeed, a fault will be raised and the idle loop will
-    // periodically attempt to reinit the gate driver.
-    for(auto& axis: axes){
-        axis.motor_.setup();
-    }
+    hmi.Form_addLine("motor setup", lcd.Color.TextColor);
+    hmi.Form_Updata();
+    axes[0].motor_.setup();
 
-    for(auto& axis: axes){
-        axis.encoder_.setup();
-    }
+    hmi.Form_addLine("encoder setup", lcd.Color.TextColor);
+    hmi.Form_Updata();
+    axes[0].encoder_.setup();
 
     for(auto& axis: axes){
         axis.acim_estimator_.idq_src_.connect_to(&axis.motor_.Idq_setpoint_);
     }
 
-    // Start PWM and enable adc interrupts/callbacks
+    hmi.Form_addLine("start adc pwm", lcd.Color.TextColor);
+    hmi.Form_Updata();
     start_adc_pwm();
     start_analog_thread();
 
-    // Wait for up to 2s for motor to become ready to allow for error-free
-    // startup. This delay gives the current sensor calibration time to
-    // converge. If the DRV chip is unpowered, the motor will not become ready
-    // but we still enter idle state.
     for (size_t i = 0; i < 2000; ++i) {
-        bool motors_ready = std::all_of(axes.begin(), axes.end(), [](auto& axis) {
-            return axis.motor_.current_meas_.has_value();
-        });
+        bool motors_ready = axes[0].motor_.current_meas_.has_value();
         if (motors_ready) {
             break;
         }
         osDelay(1);
     }
 
-    for (auto& axis: axes) {
-        axis.sensorless_estimator_.error_ &= ~SensorlessEstimator::ERROR_UNKNOWN_CURRENT_MEASUREMENT;
-    }
+    axes[0].sensorless_estimator_.error_ &= ~SensorlessEstimator::ERROR_UNKNOWN_CURRENT_MEASUREMENT;
 
-    // Start state machine threads. Each thread will go through various calibration
-    // procedures and then run the actual controller loops.
-    // TODO: generalize for AXIS_COUNT != 2
-    for (size_t i = 0; i < AXIS_COUNT; ++i) {
-        axes[i].start_thread();
-    }
+    hmi.Form_addLine("start thread", lcd.Color.TextColor);
+    hmi.Form_Updata();
+    axes[0].start_thread();
+
+    hmi.Form_setState("READY", HMI::READY, lcd.Color.NormColor);
+    hmi.Form_Updata();
+    hmi.Form_UpdataThread();
 
     odrv.system_stats_.fully_booted = true;
 
-    // Main thread finished starting everything and can delete itself now (yes this is legal).
     vTaskDelete(defaultTaskHandle);
 }
 

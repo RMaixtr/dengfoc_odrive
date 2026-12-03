@@ -66,6 +66,8 @@ odrive_firmware_pkg = {
         '.',
         'MotorControl',
         'fibre-cpp/include',
+        'HMI',
+        'HMI/LCD',
     },
     code_files = {
         'syscalls.c',
@@ -100,7 +102,10 @@ odrive_firmware_pkg = {
         'communication/interface_usb.cpp',
         'communication/interface_i2c.cpp',
         'FreeRTOS-openocd.c',
-        'autogen/version.c'
+        'autogen/version.c',
+        'HMI/hmi.cpp',
+        'HMI/LCD/lcd.cpp',
+        'HMI/LCD/st7789.c'
     }
 }
 

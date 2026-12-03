@@ -155,6 +155,19 @@
 #define M1_ENC_B_Pin GPIO_PIN_7
 #define M1_ENC_B_GPIO_Port GPIOB
 
+#define SRC_SDA_Pin GPIO_PIN_7
+#define SRC_SDA_GPIO_Port GPIOB
+#define SRC_SCL_Pin GPIO_PIN_6
+#define SRC_SCL_GPIO_Port GPIOB
+#define SRC_DC_Pin GPIO_PIN_1
+#define SRC_DC_GPIO_Port GPIOB
+#define SRC_RES_Pin GPIO_PIN_15
+#define SRC_RES_GPIO_Port GPIOC
+#define SRC_CS_Pin GPIO_PIN_0
+#define SRC_CS_GPIO_Port GPIOB
+#define SRC_BL_Pin GPIO_PIN_15
+#define SRC_BL_GPIO_Port GPIOE
+
 /* ########################## Assert Selection ############################## */
 /**
   * @brief Uncomment the line below to expanse the "assert_param" macro in the 

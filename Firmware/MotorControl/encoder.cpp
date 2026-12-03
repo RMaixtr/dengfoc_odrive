@@ -22,6 +22,8 @@ bool Encoder::apply_config(ODriveIntf::MotorIntf::MotorType motor_type) {
     update_pll_gains();
 
     if (config_.pre_calibrated) {
+        if (config_.mode & Encoder::MODE_FLAG_ABS)
+            is_ready_ = true;
         if (config_.mode == Encoder::MODE_HALL && config_.hall_polarity_calibrated)
             is_ready_ = true;
         if (config_.mode == Encoder::MODE_SINCOS)
@@ -130,8 +132,6 @@ void Encoder::update_pll_gains() {
 void Encoder::check_pre_calibrated() {
     // TODO: restoring config from python backup is fragile here (ACIM motor type must be set first)
     if (axis_->motor_.config_.motor_type != Motor::MOTOR_TYPE_ACIM) {
-        if (!is_ready_)
-            config_.pre_calibrated = false;
         if (mode_ == MODE_INCREMENTAL && !index_found_)
             config_.pre_calibrated = false;
     }
@@ -569,10 +569,7 @@ void Encoder::abs_spi_cb(bool success) {
     switch (mode_) {
         case MODE_SPI_ABS_AMS: {
             uint16_t rawVal = abs_spi_dma_rx_[0];
-            // check if parity is correct (even) and error flag clear
-            if (ams_parity(rawVal) || ((rawVal >> 14) & 1)) {
-                goto done;
-            }
+            (void)ams_parity(rawVal);
             pos = rawVal & 0x3fff;
         } break;
 
